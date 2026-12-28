@@ -1,2 +1,45 @@
-# mnemos
-A personal knowledge map in 3D with linked concepts, LaTeX notes and freehand sketches.
+# Mnemos
+
+An interactive 3D encyclopedia for the connections between things you learn. Follow a path from **linear algebra** through **Fourier analysis** to **harmony**, then add your own ideas.
+
+![Mnemos knowledge map with 26 sample concepts](preview.png)
+
+## Explore
+
+Download `index.html` and open it in a modern browser. The complete app, including math fonts, is bundled in that file.
+
+- Drag a vertex to move it. Drop it to save its position. Drag empty space to orbit, scroll or pinch to zoom, and Shift-drag to pan. Use the frame button to reset the camera.
+- Click a node or press **/** to search titles and notes. The colored filters isolate subjects.
+- Choose **+ Subcategory** in a concept to add a child in the same color. Use **Links → Parent concept** to organize existing vertices within a subject. Ordinary links can cross subjects.
+- Hover over a parent and click its arrow to hide or reveal the branch. On touchscreens, open the parent and tap **Show** or **Hide**. **Collapse all** gives a top-level overview.
+- Open a vertex, choose the trash icon and confirm to delete it. Its children remain on the map. Export a backup first if you need to restore its notes or sketch.
+- Write Markdown with inline `$x^2$` or display `$$E=mc^2$$` math. Expand the editor for a live preview on desktop. KaTeX renders equations, not entire TeX projects.
+- Draw with a mouse, finger or stylus under **Sketch**. Undo removes the last stroke.
+- Choose **Local → Remove sample concepts** for a fresh map. Edited examples are retained.
+
+## Data and sync
+
+Changes save in browser local storage for the current origin and profile. Clearing site data can erase them. Use **Export JSON** for backups and **Import JSON** to move the map between devices. Imports replace the local map. Keep backups outside the repository.
+
+For optional manual cloud sync, create a Supabase project, run [schema.sql](schema.sql) once in its SQL editor and enable email/password authentication. In **Local → Connect a Supabase project**, enter its URL and publishable key on each device. Never use a secret or service role key. Register and sign in with the same account. The database policy limits each user to their own map.
+
+**Push map** replaces the remote snapshot. **Pull map** replaces local data. Pull before editing on another device. Concurrent edits are not merged. Signing out leaves the local copy on the device. Use a personal browser profile.
+
+## Development
+
+Use Node.js 24 and npm.
+
+```sh
+npm ci
+npm test
+npm run dev
+```
+
+Edit `app.html` and the source modules. Run `npm run build` to regenerate the standalone `index.html` before publishing to GitHub Pages from the main branch root.
+
+- **graph.js** projects 3D coordinates onto Canvas, scales nodes by depth and degree, and handles picking, rotation and pinch gestures.
+- **model.js** stores undirected links once, validates backups and removes dangling edges.
+- **main.js** manages the editor, sanitized Markdown, KaTeX, sketch strokes and local persistence.
+- **sync.js** handles optional Supabase authentication and snapshot transfers.
+
+The sample map is illustrative. Personal notes, sketches and account credentials do not belong in the source tree.

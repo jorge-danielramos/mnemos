@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mnemos · Knowledge map</title>
+  </head>
+  <body>
+    <header>
+      <strong><i data-lucide="orbit"></i>Mnemos</strong>
+      <div id="finder">
+        <i data-lucide="search"></i
+        ><input
+          id="search"
+          type="search"
+          placeholder="Search concepts…"
+          aria-label="Search concepts"
+        /><kbd>/</kbd>
+        <div id="results" hidden></div>
+      </div>
+      <button id="data" title="Storage and backups">
+        <i data-lucide="database"></i><span id="status">Local</span>
+      </button>
+      <button class="primary" id="add" title="New concept">
+        <i data-lucide="plus"></i><span>New concept</span>
+      </button>
+    </header>
+    <main>
+      <canvas
+        id="map"
+        aria-label="Rotate by dragging, zoom with scroll or pinch. Search to open any concept."
+      ></canvas>
+      <button hidden id="branch" aria-label="Toggle subcategories"></button>
+      <section id="title">
+        <h1>Knowledge map</h1>
+        <div id="stats"></div>
+        <button id="foldAll">Collapse all</button>
+      </section>
+      <div id="zoom">
+        <button title="Zoom in" id="plus"><i data-lucide="plus"></i></button
+        ><button id="minus" title="Zoom out"><i data-lucide="minus"></i></button
+        ><button id="reset" title="Reset view">
+          <i data-lucide="scan"></i>
+        </button>
+      </div>
+      <footer>
+        <div id="legend"></div>
+        <small
+          >Drag a node to move　·　Drag space to rotate　·　Scroll to
+          zoom</small
+        >
+      </footer>
+    </main>
+    <aside hidden>
+      <div class="row">
+        <select id="group" aria-label="Subject"></select
+        ><button id="expand" title="Expand editor">
+          <i data-lucide="maximize-2"></i></button
+        ><button id="remove" title="Delete concept">
+          <i data-lucide="trash-2"></i></button
+        ><button id="close" title="Close"><i data-lucide="x"></i></button>
+      </div>
+      <input
+        id="name"
+        aria-label="Concept title"
+        placeholder="Untitled concept"
+        maxlength="90"
+      />
+      <div class="row" id="branchActions">
+        <button id="child">+ Subcategory</button
+        ><button id="fold" hidden></button>
+      </div>
+      <nav>
+        <button id="read">Notes</button><button id="edit">Edit</button
+        ><button id="draw">Sketch</button><button id="links">Links</button>
+      </nav>
+      <article></article>
+      <div id="editor" hidden>
+        <small>Markdown · $inline math$ · $$display math$$</small
+        ><textarea
+          placeholder="What did you learn?"
+          aria-label="Note source"
+        ></textarea>
+      </div>
+      <div id="drawing" hidden>
+        <div id="pens" class="row">
+          <button id="undo" title="Undo stroke">
+            <i data-lucide="undo-2"></i>
+          </button>
+        </div>
+        <canvas width="900" height="900" id="pad"></canvas>
+      </div>
+      <div id="connections" hidden></div>
+    </aside>
+    <dialog>
+      <form method="dialog">
+        <button title="Close"><i data-lucide="x"></i></button>
+      </form>
+      <h2>Map storage</h2>
+      <p>
+        Your map saves in this browser. Export a copy before switching devices
+        or clearing browser data.
+      </p>
+      <div class="row">
+        <button id="backup">Export JSON</button
+        ><button id="restore">Import JSON</button
+        ><input hidden type="file" id="file" accept=".json" />
+      </div>
+      <h3>Private sync</h3>
+      <div id="cloud"></div>
+      <hr />
+      <button id="empty">Remove sample concepts</button>
+    </dialog>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
