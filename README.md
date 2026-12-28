@@ -17,6 +17,14 @@ Download `index.html` and open it in a modern browser. The complete app, includi
 - Draw with a mouse, finger or stylus under **Sketch**. Undo removes the last stroke.
 - Choose **Local → Remove sample concepts** for a fresh map. Edited examples are retained.
 
+## Languages
+
+Choose **English**, **Español** or **Français** in the header. The interface, sample titles and notes switch offline. Search accepts any saved language and ignores accents.
+
+New concepts use the selected language as their original language. Older maps default to English. Edit a title or note in another language to save a separate version. Untranslated fields show the original. Changing an original does not rewrite existing custom translations.
+
+In browsers with the on-device Translator API, **Local → Translate my notes** fills missing versions for the selected language. The browser may download language models. No note text goes to an external translation service. Review machine translations, especially technical terminology. Sketches and math expressions stay unchanged.
+
 ## Data and sync
 
 Changes save in browser local storage for the current origin and profile. Clearing site data can erase them. Use **Export JSON** for backups and **Import JSON** to move the map between devices. Imports replace the local map. Keep backups outside the repository.

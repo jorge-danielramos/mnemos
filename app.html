@@ -18,6 +18,11 @@
         /><kbd>/</kbd>
         <div id="results" hidden></div>
       </div>
+      <select id="language" aria-label="Language" title="Language">
+        <option value="en" lang="en">English</option>
+        <option value="es" lang="es">Español</option>
+        <option value="fr" lang="fr">Français</option>
+      </select>
       <button id="data" title="Storage and backups">
         <i data-lucide="database"></i><span id="status">Local</span>
       </button>
@@ -70,6 +75,13 @@
         <button id="child">+ Subcategory</button
         ><button id="fold" hidden></button>
       </div>
+      <div id="missing" hidden>
+        <small
+          >Showing original text where a translation is missing. Edits are saved
+          in the selected language.</small
+        >
+        <button id="translateShortcut">Translate my notes</button>
+      </div>
       <nav>
         <button id="read">Notes</button><button id="edit">Edit</button
         ><button id="draw">Sketch</button><button id="links">Links</button>
@@ -106,6 +118,13 @@
         ><button id="restore">Import JSON</button
         ><input hidden type="file" id="file" accept=".json" />
       </div>
+      <h3>Language</h3>
+      <p id="explanation">
+        Translate missing titles and notes on this device. Your browser may
+        download a language model. Originals are preserved.
+      </p>
+      <button id="translate">Translate my notes</button>
+      <p id="translationStatus" role="status"></p>
       <h3>Private sync</h3>
       <div id="cloud"></div>
       <hr />

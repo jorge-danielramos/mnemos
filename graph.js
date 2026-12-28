@@ -1,3 +1,4 @@
+import { titleOf, t } from "./language.js";
 import { subjects, linked } from "./model.js";
 export function graph(canvas, open, save, arrow, toggle) {
   const ctx = canvas.getContext("2d"),
@@ -44,7 +45,7 @@ export function graph(canvas, open, save, arrow, toggle) {
       ctx.fillStyle = "#bfcee4";
       ctx.font = "16px system-ui";
       ctx.textAlign = "center";
-      ctx.fillText("Add a concept to begin", w / 2, h / 2);
+      ctx.fillText(t("Add a concept to begin"), w / 2, h / 2);
       return;
     }
     const mobile = w < 700,
@@ -155,7 +156,7 @@ export function graph(canvas, open, save, arrow, toggle) {
       const size = mobile ? (hub ? 12 : 10) : hub ? 16 : 13;
       ctx.font = (hub ? "600 " : "400 ") + size + "px system-ui";
       ctx.textAlign = "center";
-      const label = (n.name || "Untitled").slice(0, 28),
+      const label = titleOf(n).slice(0, 28),
         width = ctx.measureText(label).width + 8;
       const cy = y + r + (hub ? 23 : 16),
         cx = Math.max(width / 2, Math.min(w - width / 2, x));
@@ -193,9 +194,11 @@ export function graph(canvas, open, save, arrow, toggle) {
       arrow.style.setProperty("--color", target.color);
       arrow.setAttribute("aria-expanded", String(!focus.folded));
       arrow.title =
-        (focus.folded ? "Show" : "Hide") +
-        " subcategories of " +
-        (focus.name || "Untitled");
+        (focus.folded ? t("Show") : t("Hide")) +
+        " " +
+        t("subcategories of") +
+        " " +
+        titleOf(focus);
       arrow.setAttribute("aria-label", arrow.title);
     }
   }

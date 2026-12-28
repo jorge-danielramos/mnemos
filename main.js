@@ -1,3 +1,16 @@
+import {
+  language,
+  setLanguage,
+  t,
+  bindLabels,
+  content,
+  write,
+  titleOf,
+  foldText,
+  matches,
+  translateMissing,
+  needsTranslation,
+} from "./language.js";
 import "./style.css";
 import "katex/dist/katex.min.css";
 import katex from "katex";
@@ -28,6 +41,8 @@ import {
 } from "./model.js";
 import { graph } from "./graph.js";
 import { setupCloud } from "./sync.js";
+setLanguage(localStorage.getItem("mnemos-language"));
+const applyLabels = bindLabels(document.body);
 createIcons({
   icons: {
     Orbit,
@@ -59,6 +74,62 @@ function toggle(n) {
   if (current && !visibleNodes(nodes, filter).includes(current)) close();
   save();
 }
+const compact = matchMedia("(max-width:760px)");
+function updatePlaceholder() {
+  $("search").placeholder = compact.matches
+    ? t("Search")
+    : t("Search concepts…");
+}
+compact.addEventListener("change", updatePlaceholder);
+function localize() {
+  document.documentElement.lang = language;
+  document.title = "Mnemos · " + t("Knowledge map");
+  $("language").value = language;
+  applyLabels();
+  updatePlaceholder();
+
+  for (const opt of $("group").options) opt.textContent = t(opt.value);
+  for (const pen of $("pens").querySelectorAll("[data-ink]"))
+    pen.title = t("Pen") + " " + pen.dataset.ink;
+  $("translate").hidden = !globalThis.Translator;
+  $("explanation").hidden = !globalThis.Translator;
+  $("translationStatus").textContent = globalThis.Translator
+    ? ""
+    : t(
+        "This browser does not offer on-device translation. You can edit a separate version in each language.",
+      );
+  if (current) {
+    $("name").value = content(current, "name");
+    source.value = content(current, "note");
+    tab(document.querySelector("nav .active").id);
+  }
+  refresh();
+}
+$("language").onchange = (e) => {
+  setLanguage(e.target.value);
+  localStorage.setItem("mnemos-language", language);
+  localize();
+  if (search.value) search.oninput();
+};
+$("translate").onclick = async () => {
+  const status = $("translationStatus");
+  $("translate").disabled = true;
+  status.textContent = t("Translating…");
+  try {
+    const count = await translateMissing(nodes, globalThis.Translator);
+    if (count) {
+      save();
+      localize();
+    }
+    status.textContent = t(count ? "Done" : "No missing translations.");
+  } catch {
+    status.textContent = t(
+      "Translation failed. Check language support and try again.",
+    );
+  } finally {
+    $("translate").disabled = false;
+  }
+};
 const map = graph($("map"), open, save, $("branch"), toggle);
 $("foldAll").onclick = () => {
   const parents = nodes.filter(
@@ -85,6 +156,9 @@ function button(parent, text, action, color) {
   return b;
 }
 function refresh() {
+  $("missing").hidden = !current || !needsTranslation(current);
+  $("translateShortcut").hidden = !globalThis.Translator;
+
   normalizeParents(nodes);
   const parents = new Set(
     nodes.map((n) => n.parent).filter((id) => id != null),
@@ -94,30 +168,34 @@ function refresh() {
   );
   $("foldAll").hidden = !active.length;
   $("foldAll").textContent = active.some((n) => !n.folded)
-    ? "Collapse all"
-    : "Expand all";
+    ? t("Collapse all")
+    : t("Expand all");
   $("fold").hidden = !current || !parents.has(current.id);
   if (current)
     $("fold").textContent =
-      (current.folded ? "Show" : "Hide") +
+      (current.folded ? t("Show") : t("Hide")) +
       " (" +
       children(current).length +
       ")";
   const visible = visibleNodes(nodes, filter),
     ids = new Set(visible.map((n) => n.id));
+  const count = visible.reduce(
+    (sum, n) => sum + n.links.filter((id) => ids.has(id)).length,
+    0,
+  );
   $("stats").textContent =
     visible.length +
-    " concepts　·　" +
-    visible.reduce(
-      (sum, n) => sum + n.links.filter((id) => ids.has(id)).length,
-      0,
-    ) +
-    " connections";
+    " " +
+    t(visible.length === 1 ? "concept" : "concepts") +
+    "　·　" +
+    count +
+    " " +
+    t(count === 1 ? "connection" : "connections");
   $("legend").replaceChildren();
   for (const label of ["", ...new Set(nodes.map((n) => n.group))]) {
     button(
       $("legend"),
-      label || "All",
+      t(label || "All"),
       () => {
         filter = label;
         map.reset();
@@ -132,10 +210,10 @@ function save() {
   normalizeParents(nodes);
   try {
     localStorage.setItem(key, JSON.stringify(nodes));
-    $("status").textContent = "Local";
+    $("status").textContent = t("Local");
   } catch {
-    $("status").textContent = "Unsaved";
-    alert("Browser storage is full. Export your map before leaving.");
+    $("status").textContent = t("Unsaved");
+    alert(t("Browser storage is full. Export your map before leaving."));
   }
   refresh();
 }
@@ -160,8 +238,8 @@ function open(n, editing = false) {
   panel.hidden = false;
   panel.scrollTop = 0;
   $("group").value = n.group;
-  $("name").value = n.name;
-  source.value = n.note;
+  $("name").value = content(n, "name");
+  source.value = content(n, "note");
   if (filter && filter !== n.group) filter = "";
   tab(editing ? "edit" : "read");
   refresh();
@@ -170,9 +248,9 @@ function change() {
   current.sample = false;
   save();
 }
-for (const group in subjects) $("group").add(new Option(group, group));
+for (const group in subjects) $("group").add(new Option(t(group), group));
 $("name").oninput = (e) => {
-  current.name = e.target.value;
+  write(current, "name", e.target.value);
   change();
 };
 $("group").onchange = (e) => {
@@ -181,7 +259,7 @@ $("group").onchange = (e) => {
   change();
 };
 source.oninput = () => {
-  current.note = source.value;
+  write(current, "note", source.value);
   change();
   if (panel.classList.contains("wide")) preview();
 };
@@ -193,9 +271,10 @@ $("close").onclick = close;
 $("remove").onclick = () => {
   if (
     confirm(
-      "Delete “" +
-        (current.name || "Untitled") +
-        "”, its notes, sketch and links? Subcategories will stay on the map.",
+      t(
+        "Delete “{}”, its notes, sketch and links? Subcategories will stay on the map.",
+        titleOf(current),
+      ),
     )
   )
     replace(prune(nodes, (n) => n !== current));
@@ -223,6 +302,7 @@ $("add").onclick = () => {
   }
   const n = {
     id: crypto.randomUUID(),
+    language,
     name: "",
     note: "",
     group: filter || a?.group || "Other",
@@ -242,7 +322,7 @@ $("minus").onclick = () => map.magnify(0.8);
 $("reset").onclick = () => map.reset();
 function preview() {
   const math = [];
-  const text = current.note.replace(
+  const text = content(current, "note").replace(
     /(\$\$)([\s\S]*?)\1|\$([^$\n]+)\$/g,
     (_, block, eq, inline) => {
       math.push(
@@ -282,8 +362,8 @@ function preview() {
     a.target = "_blank";
     a.rel = "noopener noreferrer";
   });
-  if (!current.note)
-    article.textContent = "Select Edit to add notes or equations.";
+  if (!content(current, "note"))
+    article.textContent = t("Select Edit to add notes or equations.");
 }
 function tab(mode) {
   const split = mode === "edit" && panel.classList.contains("wide");
@@ -303,8 +383,8 @@ function tab(mode) {
     const list = $("connections");
     list.replaceChildren();
     const parentSelect = document.createElement("select");
-    parentSelect.setAttribute("aria-label", "Parent concept");
-    parentSelect.add(new Option("No parent concept", ""));
+    parentSelect.setAttribute("aria-label", t("Parent concept"));
+    parentSelect.add(new Option(t("No parent concept"), ""));
     const byId = new Map(nodes.map((n) => [n.id, n]));
     for (const candidate of nodes) {
       if (candidate.group !== current.group) continue;
@@ -312,9 +392,7 @@ function tab(mode) {
       while (ancestor && ancestor !== current)
         ancestor = byId.get(ancestor.parent);
       if (!ancestor)
-        parentSelect.add(
-          new Option(candidate.name || "Untitled", candidate.id),
-        );
+        parentSelect.add(new Option(titleOf(candidate), candidate.id));
     }
     parentSelect.value = current.parent ?? "";
     parentSelect.onchange = () => {
@@ -326,7 +404,7 @@ function tab(mode) {
       tab("links");
     };
     const label = document.createElement("label");
-    label.textContent = "Parent concept";
+    label.textContent = t("Parent concept");
     label.append(parentSelect);
     list.append(label);
 
@@ -338,14 +416,9 @@ function tab(mode) {
       const row = document.createElement("div");
       row.className = "row";
       list.append(row);
-      button(
-        row,
-        other.name || "Untitled",
-        () => open(other),
-        subjects[other.group],
-      );
+      button(row, titleOf(other), () => open(other), subjects[other.group]);
       const on = linked(other, current);
-      button(row, on ? "Unlink" : "Link", () => {
+      button(row, on ? t("Unlink") : t("Link"), () => {
         if (on) {
           other.links = other.links.filter((id) => id !== current.id);
           current.links = current.links.filter((id) => id !== other.id);
@@ -355,7 +428,7 @@ function tab(mode) {
       });
     }
     if (nodes.length === 1)
-      list.append("Add another concept to connect it here.");
+      list.append(t("Add another concept to connect it here."));
   }
 }
 for (const name of ["read", "edit", "draw", "links"])
@@ -375,7 +448,8 @@ for (const color of [ink, ...Object.values(subjects).slice(0, 4)]) {
     },
     color,
   );
-  pen.title = "Pen " + color;
+  pen.dataset.ink = color;
+  pen.title = t("Pen") + " " + color;
   if (color === ink) pen.classList.add("active");
 }
 function paint() {
@@ -423,19 +497,15 @@ search.onfocus = search.oninput = () => {
   results.hidden = false;
   results.replaceChildren();
   for (const n of nodes
-    .filter((n) =>
-      (n.name + " " + n.note)
-        .toLowerCase()
-        .includes(search.value.toLowerCase()),
-    )
+    .filter((n) => matches(n, foldText(search.value)))
     .sort(
       (a, b) =>
-        Number(b.name.toLowerCase().startsWith(search.value.toLowerCase())) -
-        Number(a.name.toLowerCase().startsWith(search.value.toLowerCase())),
+        Number(foldText(titleOf(b)).startsWith(foldText(search.value))) -
+        Number(foldText(titleOf(a)).startsWith(foldText(search.value))),
     )) {
     button(
       results,
-      n.name || "Untitled",
+      titleOf(n),
       () => {
         search.value = "";
         results.hidden = true;
@@ -444,7 +514,7 @@ search.onfocus = search.oninput = () => {
       subjects[n.group],
     );
   }
-  if (!results.children.length) results.textContent = "No matching concepts";
+  if (!results.children.length) results.textContent = t("No matching concepts");
 };
 document.onpointerdown = (e) => {
   if (!e.target.closest("#finder")) results.hidden = true;
@@ -467,6 +537,10 @@ $("data").onclick = () => {
   dialog.showModal();
   $("empty").hidden = !nodes.some((n) => n.sample);
 };
+$("translateShortcut").onclick = () => {
+  $("data").click();
+  $("translate").focus();
+};
 $("backup").onclick = () => {
   const a = document.createElement("a");
   a.download = "mnemos-" + Date.now() + ".json";
@@ -480,16 +554,16 @@ $("restore").onclick = () => $("file").click();
 $("file").onchange = async (e) => {
   try {
     const data = validate(JSON.parse(await e.target.files[0].text()));
-    if (confirm("Replace this map with " + data.length + " concepts?"))
+    if (confirm(t("Replace this map with {} concepts?", data.length)))
       replace(data);
   } catch {
-    alert("Cannot read this backup.");
+    alert(t("Cannot read this backup."));
   }
   e.target.value = "";
 };
 $("empty").onclick = () => {
-  if (confirm("Remove unedited examples and their links?"))
+  if (confirm(t("Remove unedited examples and their links?")))
     replace(prune(nodes, (n) => !n.sample));
 };
 setupCloud($("cloud"), () => nodes, replace);
-refresh();
+localize();
