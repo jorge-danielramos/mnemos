@@ -1,5 +1,27 @@
 // English is the stable lookup key. Each row adds Spanish and French.
 export const labels = [
+  ["Drag to connect", "Arrastra para conectar", "Faire glisser pour relier"],
+  ["Connection type", "Tipo de conexión", "Type de lien"],
+  [
+    "The arrow points to the child.",
+    "La flecha apunta al concepto hijo.",
+    "La flèche pointe vers le concept enfant.",
+  ],
+  ["Parent → Child", "Padre → Hijo", "Parent → Enfant"],
+  ["Related", "Relacionados", "Concepts liés"],
+  ["Cancel", "Cancelar", "Annuler"],
+  ["Current", "Actual", "Actuel"],
+  [
+    "This would create a cycle.",
+    "Esto crearía un ciclo.",
+    "Cela créerait un cycle.",
+  ],
+  [
+    "Previous parent becomes related: {}",
+    "El padre anterior queda como relacionado: {}",
+    "L’ancien parent devient un concept lié : {}",
+  ],
+
   ["Search", "Buscar", "Chercher"],
   [
     "Showing original text where a translation is missing. Edits are saved in the selected language.",

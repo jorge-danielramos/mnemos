@@ -1,6 +1,14 @@
 import { titleOf, t } from "./language.js";
 import { subjects, linked } from "./model.js";
-export function graph(canvas, open, save, arrow, toggle) {
+export function graph(
+  canvas,
+  open,
+  save,
+  arrow,
+  toggle,
+  connector,
+  chooseEdge,
+) {
   const ctx = canvas.getContext("2d"),
     tau = 2 * Math.PI;
   let nodes = [],
@@ -21,6 +29,42 @@ export function graph(canvas, open, save, arrow, toggle) {
     Math.random(),
     Math.random(),
   ]);
+  let handleNode, wire, hold;
+  function arrowhead(from, to) {
+    const dx = to.x - from.x,
+      dy = to.y - from.y,
+      length = Math.hypot(dx, dy);
+    let gap = to.r + (to.count >= 5 ? 9 : 4);
+    // Leave room for the child's label on edges approaching from below.
+    if (dy < 0 && to.box) {
+      const [left, top, right, bottom] = to.box;
+      const atTop = to.x + ((top - to.y) * dx) / dy;
+      if (atTop >= left - 4 && atTop <= right + 4) {
+        const horizontal = dx > 0 ? to.x - left : right - to.x;
+        const exit = Math.min(
+          ((bottom - to.y + 3) * length) / -dy,
+          ((horizontal + 4) * length) / Math.abs(dx),
+        );
+        if (exit + from.r + 12 < length) gap = Math.max(gap, exit);
+      }
+    }
+    const size = Math.min(
+      canvas.clientWidth < 700 ? 7 : 10,
+      (length - gap - from.r - 3) * 0.8,
+    );
+    if (size < 3) return;
+    ctx.save();
+    ctx.translate(to.x - (dx * gap) / length, to.y - (dy * gap) / length);
+    ctx.rotate(Math.atan2(dy, dx));
+    ctx.fillStyle = to.color;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-size, -size * 0.48);
+    ctx.lineTo(-size, size * 0.48);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
   function render() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight,
@@ -40,6 +84,7 @@ export function graph(canvas, open, save, arrow, toggle) {
     }
     hits = [];
     arrow.hidden = true;
+    connector.hidden = true;
     const visible = nodes;
     if (!visible.length) {
       ctx.fillStyle = "#bfcee4";
@@ -78,28 +123,40 @@ export function graph(canvas, open, save, arrow, toggle) {
         ];
       }),
     );
-    const focus = hover || current;
+    const focus = wire?.source || hover || current;
+    const edges = [];
     for (const a of points.values())
       for (const id of a.n.links) {
         const b = points.get(id);
         if (!b) continue;
         a.count++;
         b.count++;
-        const g = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
-        g.addColorStop(0, a.color);
-        g.addColorStop(1, b.color);
-        ctx.strokeStyle = g;
-        ctx.globalAlpha = focus
-          ? a.n === focus || b.n === focus
-            ? 0.96
-            : 0.13
-          : 0.43;
-        ctx.lineWidth = focus ? 1.45 : 1;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
+        edges.push([a, b]);
       }
+    for (const p of points.values()) {
+      p.r =
+        (p.count >= 5 ? 13 : 4.5 + p.count * 0.65) *
+          p.f *
+          (mobile ? 0.8 : 1) *
+          Math.min(1.5, Math.sqrt(zoom)) +
+        (p.n === focus ? 3 : 0);
+    }
+    for (const [a, b] of edges) {
+      const g = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+      g.addColorStop(0, a.color);
+      g.addColorStop(1, b.color);
+      ctx.strokeStyle = g;
+      ctx.globalAlpha = focus
+        ? a.n === focus || b.n === focus
+          ? 0.96
+          : 0.13
+        : 0.43;
+      ctx.lineWidth = focus ? 1.45 : 1;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
     const ordered = [...points.values()].sort((a, b) => a.f - b.f);
     const circle = (x, y, r) => {
       ctx.beginPath();
@@ -109,12 +166,7 @@ export function graph(canvas, open, save, arrow, toggle) {
       const { x, y, n, color, f, count } = p,
         hot = n === focus;
       const hub = count >= 5;
-      const r = (p.r =
-        (hub ? 13 : 4.5 + count * 0.65) *
-          f *
-          (mobile ? 0.8 : 1) *
-          Math.min(1.5, Math.sqrt(zoom)) +
-        (hot ? 3 : 0));
+      const r = p.r;
       ctx.globalAlpha = !focus || hot || linked(n, focus) ? 1 : 0.42;
       const haze = ctx.createRadialGradient(x, y, 0, x, y, r * 4.5);
       haze.addColorStop(0, color + "68");
@@ -183,8 +235,46 @@ export function graph(canvas, open, save, arrow, toggle) {
       ctx.fillStyle = hub ? "#f3f7ff" : "#c4d0e3";
       ctx.fillText(label, cx, cy);
     }
+    for (const [a, b] of edges) {
+      if (b.n.parent === a.n.id || a.n.parent === b.n.id) {
+        ctx.globalAlpha = focus && a.n !== focus && b.n !== focus ? 0.22 : 0.94;
+        if (b.n.parent === a.n.id) arrowhead(a, b);
+        else arrowhead(b, a);
+      }
+    }
     ctx.globalAlpha = 1;
     const target = points.get(focus?.id);
+    if (wire && target) {
+      const dest = points.get(wire.to?.id) ?? wire;
+      ctx.save();
+      ctx.strokeStyle = target.color;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(target.x, target.y);
+      ctx.lineTo(dest.x, dest.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      circle(dest.x, dest.y, dest.r ? dest.r + 9 : 5);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    if (
+      target &&
+      !drag &&
+      target.x >= 0 &&
+      target.x <= w &&
+      target.y >= 0 &&
+      target.y <= h
+    ) {
+      handleNode = focus;
+      connector.hidden = false;
+      connector.style.setProperty("--color", target.color);
+      connector.style.left = Math.max(19, Math.min(w - 19, target.x)) + "px";
+      connector.style.top =
+        target.y + (target.y < target.r + 46 ? 1 : -1) * (target.r + 25) + "px";
+    }
     if (target && parents.has(focus.id) && !drag) {
       const side = target.x + target.r + 46 > w ? -1 : 1;
       arrowNode = focus;
@@ -211,7 +301,18 @@ export function graph(canvas, open, save, arrow, toggle) {
   function hit(e) {
     const x = e.offsetX,
       y = e.offsetY;
-    if (!arrow.hidden) {
+    if (!connector.hidden && !wire) {
+      const p = hits.find((p) => p.n === handleNode);
+      const cy = parseFloat(connector.style.top);
+      if (
+        p &&
+        Math.abs(x - p.x) < 17 &&
+        y >= Math.min(cy, p.y) &&
+        y <= Math.max(cy, p.y)
+      )
+        return p.n;
+    }
+    if (!arrow.hidden && !wire) {
       const p = hits.find((p) => p.n === arrowNode);
       const ax = parseFloat(arrow.style.left);
       if (
@@ -246,7 +347,39 @@ export function graph(canvas, open, save, arrow, toggle) {
     const [a, b] = fingers.values();
     return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
   };
+  function track(e) {
+    const rect = canvas.getBoundingClientRect();
+    wire.x = e.clientX - rect.left;
+    wire.y = e.clientY - rect.top;
+    const dest = hit({ offsetX: wire.x, offsetY: wire.y });
+    wire.to = dest === wire.source ? null : dest;
+    render();
+  }
+  function beginWire(source, e) {
+    canvas.setPointerCapture(e.pointerId);
+    drag = null;
+    fingers.delete(e.pointerId);
+    wire = { source, id: e.pointerId };
+    canvas.style.cursor = "crosshair";
+    track(e);
+  }
+  function cancelWire() {
+    clearTimeout(hold);
+    if (!wire) return false;
+    wire = null;
+    hover = null;
+    canvas.style.cursor = "grab";
+    render();
+    return true;
+  }
+  connector.onpointerdown = (e) => {
+    if (e.button !== 0 || wire || fingers.size) return;
+    e.preventDefault();
+    beginWire(handleNode, e);
+  };
   canvas.onpointerdown = (e) => {
+    clearTimeout(hold);
+    if (wire) return;
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, e);
     moved = fingers.size > 1;
@@ -256,8 +389,17 @@ export function graph(canvas, open, save, arrow, toggle) {
         ? hits.find((p) => p.n === n)
         : null;
     hover = drag?.n;
+    if (drag && e.pointerType === "touch") {
+      hold = setTimeout(() => {
+        if (!moved && drag) beginWire(drag.n, e);
+      }, 450);
+    }
   };
   canvas.onpointermove = (e) => {
+    if (wire) {
+      if (e.pointerId === wire.id) track(e);
+      return;
+    }
     const old = fingers.get(e.pointerId);
     if (!old) {
       const next = hit(e);
@@ -271,6 +413,7 @@ export function graph(canvas, open, save, arrow, toggle) {
     const dx = e.clientX - old.clientX,
       dy = e.clientY - old.clientY;
     if (!moved && Math.hypot(dx, dy) < 4) return;
+    clearTimeout(hold);
     moved = true;
     const pinch = fingers.size === 2,
       prev = pinch && distance();
@@ -302,11 +445,25 @@ export function graph(canvas, open, save, arrow, toggle) {
   };
   canvas.oncontextmenu = (e) => e.preventDefault();
   canvas.onpointerleave = (e) => {
-    if (e.relatedTarget === arrow || drag) return;
+    if (
+      e.relatedTarget === arrow ||
+      e.relatedTarget === connector ||
+      wire ||
+      drag
+    )
+      return;
     hover = null;
     render();
   };
   function finish(e) {
+    clearTimeout(hold);
+    if (wire && wire.id === e.pointerId) {
+      if (e.type === "pointerup") track(e);
+      const { source, to } = wire;
+      cancelWire();
+      if (e.type === "pointerup" && to) chooseEdge(source, to);
+      return;
+    }
     if (!fingers.delete(e.pointerId)) return;
     const n = drag?.n;
     drag = null;
@@ -325,11 +482,13 @@ export function graph(canvas, open, save, arrow, toggle) {
       finish;
   canvas.onwheel = (e) => {
     e.preventDefault();
+    if (wire) return;
     magnify(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY);
   };
   new ResizeObserver(render).observe(canvas);
   return {
     magnify,
+    cancelWire,
     reset() {
       yaw = pitch = panX = panY = 0;
       zoom = 1;

@@ -301,8 +301,7 @@ export function normalizeParents(nodes) {
           : null;
     }
     const parent = byId.get(n.parent);
-    if (!parent || parent.group !== n.group || !linked(n, parent))
-      n.parent = null;
+    if (!parent || !linked(n, parent)) n.parent = null;
   }
   for (const n of nodes) {
     const seen = new Set([n]);
@@ -323,11 +322,47 @@ export function visibleNodes(nodes, group) {
   return nodes.filter((n) => {
     if (group && n.group !== group) return false;
     for (let p = byId.get(n.parent); p; p = byId.get(p.parent))
-      if (p.folded) return false;
+      if (p.folded && (!group || p.group === group)) return false;
     return true;
   });
 }
 export function reveal(nodes, n) {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   for (let p = byId.get(n.parent); p; p = byId.get(p.parent)) p.folded = false;
+}
+
+// The storage direction of a link is independent of the hierarchy.
+export function relationship(a, b) {
+  if (a.parent === b.id) return "reverse";
+  if (b.parent === a.id) return "forward";
+  return linked(a, b) ? "related" : "none";
+}
+export function canParent(nodes, parent, child) {
+  if (parent === child) return false;
+  // Reversing a direct edge removes the old direction first.
+  if (parent.parent === child.id) return true;
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const seen = new Set([child]);
+  for (let p = parent; p; p = byId.get(p.parent)) {
+    if (seen.has(p)) return false;
+    seen.add(p);
+  }
+  return true;
+}
+export function setRelationship(nodes, a, b, kind) {
+  if (a === b || !["forward", "reverse", "related", "none"].includes(kind))
+    return false;
+  const [parent, child] = kind === "reverse" ? [b, a] : [a, b];
+  const directed = kind === "forward" || kind === "reverse";
+  if (directed && !canParent(nodes, parent, child)) return false;
+  if (a.parent === b.id) a.parent = null;
+  if (b.parent === a.id) b.parent = null;
+  a.links = a.links.filter((id) => id !== b.id);
+  b.links = b.links.filter((id) => id !== a.id);
+  if (kind !== "none") a.links.push(b.id);
+  if (directed) {
+    child.parent = parent.id;
+    reveal(nodes, child);
+  }
+  return true;
 }

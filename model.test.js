@@ -48,3 +48,38 @@ test("a malformed parent cycle cannot hang the map", () => {
   normalizeParents(nodes);
   assert.equal(visibleNodes(nodes, "").length, 26);
 });
+import { relationship, setRelationship } from "./model.js";
+test("a link can reverse, become related, or be removed without duplicates", () => {
+  const nodes = normalizeParents(samples());
+  const [a, b] = nodes;
+  assert.equal(relationship(a, b), "forward");
+  assert.equal(relationship(b, a), "reverse");
+  for (const kind of ["reverse", "forward", "related", "none"]) {
+    assert.ok(setRelationship(nodes, a, b, kind));
+    assert.equal(relationship(a, b), kind);
+    assert.equal(
+      [
+        ...a.links.filter((x) => x === b.id),
+        ...b.links.filter((x) => x === a.id),
+      ].length,
+      kind === "none" ? 0 : 1,
+    );
+  }
+});
+test("reparent across subjects without losing old connections or creating cycles", () => {
+  const nodes = normalizeParents(samples());
+  const [root, child, leaf] = nodes;
+  const other = nodes[6];
+  other.folded = true;
+  assert.ok(setRelationship(nodes, other, child, "forward"));
+  assert.equal(relationship(root, child), "related");
+  assert.equal(child.group, "Computing");
+  assert.equal(visibleNodes(nodes, "").length, nodes.length);
+  assert.ok(setRelationship(nodes, child, leaf, "forward"));
+  const before = JSON.stringify(nodes);
+  assert.equal(setRelationship(nodes, leaf, other, "forward"), false);
+  assert.equal(setRelationship(nodes, child, child, "related"), false);
+  assert.equal(JSON.stringify(nodes), before);
+  const copy = normalizeParents(validate(JSON.parse(before)));
+  assert.equal(relationship(copy[6], copy[1]), "forward");
+});

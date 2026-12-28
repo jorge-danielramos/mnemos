@@ -36,6 +36,9 @@ import {
   linked,
   prune,
   normalizeParents,
+  relationship,
+  canParent,
+  setRelationship,
   visibleNodes,
   reveal,
 } from "./model.js";
@@ -130,7 +133,60 @@ $("translate").onclick = async () => {
     $("translate").disabled = false;
   }
 };
-const map = graph($("map"), open, save, $("branch"), toggle);
+const edgeDialog = $("edgeDialog");
+$("cancelEdge").onclick = () => edgeDialog.close();
+function chooseEdge(a, b) {
+  const choices = $("edgeChoices");
+  choices.replaceChildren();
+  const existing = relationship(a, b);
+  function apply(kind) {
+    if (!setRelationship(nodes, a, b, kind)) return;
+    edgeDialog.close();
+    save();
+    if (current && $("links").classList.contains("active")) tab("links");
+  }
+  for (const kind of ["forward", "reverse", "related"]) {
+    const [from, to] = kind === "reverse" ? [b, a] : [a, b];
+    const directed = kind !== "related";
+    const option = button(choices, "", () => apply(kind));
+    option.dataset.kind = kind;
+    option.setAttribute("aria-pressed", String(kind === existing));
+    const label = document.createElement("small");
+    label.textContent =
+      (directed ? t("Parent → Child") : t("Related")) +
+      (kind === existing ? " · " + t("Current") : "");
+    const pair = document.createElement("span");
+    const symbol = document.createElement("em");
+    symbol.textContent = directed ? "→" : "—";
+    pair.append(titleOf(from), symbol, titleOf(to));
+    option.append(label, pair);
+    if (!directed) continue;
+    const previous = nodes.find((n) => n.id === to.parent);
+    const hint = document.createElement("small");
+    if (!canParent(nodes, from, to)) {
+      option.disabled = true;
+      hint.textContent = t("This would create a cycle.");
+    } else if (previous && previous !== from) {
+      hint.textContent = t(
+        "Previous parent becomes related: {}",
+        titleOf(previous),
+      );
+    }
+    if (hint.textContent) option.append(hint);
+  }
+  $("unlinkEdge").hidden = existing === "none";
+  $("unlinkEdge").onclick = () => apply("none");
+  edgeDialog.showModal();
+}
+const map = graph(
+  $("map"),
+  open,
+  save,
+  $("branch"),
+  toggle,
+  $("connector"),
+  chooseEdge,
+);
 $("foldAll").onclick = () => {
   const parents = nodes.filter(
     (n) => (!filter || n.group === filter) && children(n).length,
@@ -387,7 +443,6 @@ function tab(mode) {
     parentSelect.add(new Option(t("No parent concept"), ""));
     const byId = new Map(nodes.map((n) => [n.id, n]));
     for (const candidate of nodes) {
-      if (candidate.group !== current.group) continue;
       let ancestor = candidate;
       while (ancestor && ancestor !== current)
         ancestor = byId.get(ancestor.parent);
@@ -397,8 +452,8 @@ function tab(mode) {
     parentSelect.value = current.parent ?? "";
     parentSelect.onchange = () => {
       const parent = byId.get(parentSelect.value);
-      current.parent = parent?.id ?? null;
-      if (parent && !linked(current, parent)) current.links.push(parent.id);
+      if (parent) setRelationship(nodes, parent, current, "forward");
+      else current.parent = null;
       reveal(nodes, current);
       change();
       tab("links");
@@ -417,15 +472,21 @@ function tab(mode) {
       row.className = "row";
       list.append(row);
       button(row, titleOf(other), () => open(other), subjects[other.group]);
-      const on = linked(other, current);
-      button(row, on ? t("Unlink") : t("Link"), () => {
-        if (on) {
-          other.links = other.links.filter((id) => id !== current.id);
-          current.links = current.links.filter((id) => id !== other.id);
-        } else current.links.push(other.id);
-        change();
-        tab("links");
-      });
+      const type = relationship(current, other);
+      const icons = {
+        none: t("Link"),
+        forward: "→",
+        reverse: "←",
+        related: "—",
+      };
+      const edgeButton = button(row, icons[type], () =>
+        chooseEdge(current, other),
+      );
+      edgeButton.title = t("Connection type");
+      edgeButton.setAttribute(
+        "aria-label",
+        t("Connection type") + " · " + titleOf(other),
+      );
     }
     if (nodes.length === 1)
       list.append(t("Add another concept to connect it here."));
@@ -520,8 +581,9 @@ document.onpointerdown = (e) => {
   if (!e.target.closest("#finder")) results.hidden = true;
 };
 document.onkeydown = (e) => {
-  if (dialog.open) return;
+  if (dialog.open || edgeDialog.open) return;
   if (e.key === "Escape") {
+    if (map.cancelWire()) return;
     results.hidden = true;
     search.blur();
     close();

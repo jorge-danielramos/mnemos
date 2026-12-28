@@ -10,8 +10,10 @@ Download `index.html` and open it in a modern browser. The complete app, includi
 
 - Drag a vertex to move it. Drop it to save its position. Drag empty space to orbit, scroll or pinch to zoom, and Shift-drag to pan. Use the frame button to reset the camera.
 - Click a node or press **/** to search titles and notes. The colored filters isolate subjects.
-- Choose **+ Subcategory** in a concept to add a child in the same color. Use **Links → Parent concept** to organize existing vertices within a subject. Ordinary links can cross subjects.
-- Hover over a parent and click its arrow to hide or reveal the branch. On touchscreens, open the parent and tap **Show** or **Hide**. **Collapse all** gives a top-level overview.
+- Choose **+ Subcategory** in a concept to add a child in the same color. Use **Links → Parent concept** to assign an existing parent. Both types of connections can cross subjects without changing colors.
+- Hover over a vertex and drag the **↗** handle above it onto a second vertex. On a touchscreen, press and hold the first vertex for half a second, then drag. Drop on empty space or press Escape to cancel.
+- Choose either **Parent → Child** direction or **Related** for a plain line. Each child has one parent. Reassigning a child keeps the old parent as a related vertex. Repeat the gesture to change the type or unlink. The same options are available in **Links**.
+- Hover over a parent and click its side chevron to hide or reveal the branch. On touchscreens, open the parent and tap **Show** or **Hide**. **Collapse all** gives a top-level overview.
 - Open a vertex, choose the trash icon and confirm to delete it. Its children remain on the map. Export a backup first if you need to restore its notes or sketch.
 - Write Markdown with inline `$x^2$` or display `$$E=mc^2$$` math. Expand the editor for a live preview on desktop. KaTeX renders equations, not entire TeX projects.
 - Draw with a mouse, finger or stylus under **Sketch**. Undo removes the last stroke.

@@ -35,6 +35,18 @@
         id="map"
         aria-label="Rotate by dragging, zoom with scroll or pinch. Search to open any concept."
       ></canvas>
+      <button hidden id="connector" title="Drag to connect">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M5 19 19 5M6 5h13v13" />
+        </svg>
+      </button>
       <button hidden id="branch" aria-label="Toggle subcategories"></button>
       <section id="title">
         <h1>Knowledge map</h1>
@@ -129,6 +141,15 @@
       <div id="cloud"></div>
       <hr />
       <button id="empty">Remove sample concepts</button>
+    </dialog>
+    <dialog id="edgeDialog" aria-labelledby="edgeTitle">
+      <h2 id="edgeTitle">Connection type</h2>
+      <p>The arrow points to the child.</p>
+      <div id="edgeChoices"></div>
+      <div id="edgeActions">
+        <button id="unlinkEdge">Unlink</button
+        ><button id="cancelEdge">Cancel</button>
+      </div>
     </dialog>
     <script type="module" src="/main.js"></script>
   </body>

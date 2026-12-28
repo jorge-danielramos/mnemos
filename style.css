@@ -601,3 +601,78 @@ dialog .row {
     padding: 0;
   }
 }
+#connector {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  width: 27px;
+  height: 27px;
+  background: var(--color);
+  color: #0b1927;
+  border: 2px solid #101827;
+  padding: 0;
+  cursor: crosshair;
+  touch-action: none;
+  box-shadow:
+    0 0 0 1px var(--color),
+    0 3px 12px #0008;
+}
+#connector svg {
+  pointer-events: none;
+  width: 15px;
+  height: 15px;
+}
+#connector:hover {
+  background: white;
+}
+@media (pointer: coarse) {
+  #connector {
+    width: 36px;
+    height: 36px;
+  }
+}
+#edgeDialog h2 {
+  margin: 0;
+}
+#edgeChoices {
+  display: grid;
+  gap: 10px;
+}
+#edgeChoices button {
+  display: grid;
+  text-align: left;
+  justify-content: stretch;
+  height: auto;
+  padding: 12px 14px;
+  gap: 6px;
+}
+#edgeChoices button[aria-pressed="true"] {
+  border-color: var(--mint);
+}
+#edgeChoices button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+#edgeChoices small {
+  color: var(--mint);
+}
+#edgeChoices span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+#edgeChoices em {
+  font-style: normal;
+  font-size: 20px;
+  color: var(--mint);
+}
+#edgeActions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+#unlinkEdge {
+  margin-right: auto;
+  color: #ffaeb9;
+}
