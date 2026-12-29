@@ -6,12 +6,19 @@ test("private maps require identity and reject stale or cross-origin saves", asy
   const env = {
     BUCKET: {
       get: async (key) => storage.get(key),
-      put: async (key, value, { onlyIf }) => {
+      head: async (key) => storage.get(key),
+      list: async ({ prefix }) => ({
+        objects: [...storage.keys()]
+          .filter((k) => k.startsWith(prefix))
+          .map((key) => ({ key, uploaded: new Date() })),
+      }),
+      put: async (key, value, { onlyIf } = {}) => {
         const prev = storage.get(key);
         if (
-          prev
+          onlyIf &&
+          (prev
             ? prev.etag !== onlyIf.etagMatches
-            : onlyIf.etagDoesNotMatch !== "*"
+            : onlyIf.etagDoesNotMatch !== "*")
         )
           return null;
         const obj = {
@@ -23,7 +30,14 @@ test("private maps require identity and reject stale or cross-origin saves", asy
       },
     },
   };
-  function request(user, rev, origin = "https://map.test") {
+  function request(
+    user,
+    rev,
+    origin = "https://map.test",
+    release = "development",
+    path = "",
+    body = "[]",
+  ) {
     const headers = {
       "oai-authenticated-user-id": user,
       origin,
@@ -31,12 +45,13 @@ test("private maps require identity and reject stale or cross-origin saves", asy
     };
     if (rev) headers["x-map-version"] = rev;
     return mapRequest(
-      new Request("https://map.test/api/map", {
+      new Request("https://map.test/api/map" + path, {
         headers,
         method: rev ? "PUT" : "GET",
-        body: rev ? "[]" : undefined,
+        body: rev ? body : undefined,
       }),
       env,
+      release,
     );
   }
   assert.equal((await request("")).status, 401);
@@ -48,6 +63,48 @@ test("private maps require identity and reject stale or cross-origin saves", asy
   assert.ok(saved.revision);
   assert.equal((await request("a", "empty")).status, 409);
   assert.equal((await request("b").then((r) => r.json())).nodes, null);
-  assert.equal((await request("a", saved.revision)).status, 200);
+  const example = [
+    {
+      id: "123",
+      name: "Original",
+      links: [],
+      note: "Notes",
+      strokes: [{ points: [[1, 2]] }],
+      translations: { es: { note: "Notas" } },
+    },
+  ];
+  const rev = (
+    await (
+      await request(
+        "a",
+        saved.revision,
+        undefined,
+        undefined,
+        "",
+        JSON.stringify(example),
+      )
+    ).json()
+  ).revision;
+  const release = "abababababababababab";
+  const get = async (id, user = "a") =>
+    request(user, null, undefined, release, "?backups=" + id);
+  assert.deepEqual(
+    (await (await request("a", null, undefined, release)).json()).nodes,
+    example,
+  );
+  assert.deepEqual(await (await get(release)).json(), example);
+  assert.equal((await get(release, "b")).status, 404);
+  assert.equal((await get("../a")).status, 400);
+  assert.equal((await request("a", rev, undefined, release)).status, 200);
+  assert.deepEqual(await (await get("previous")).json(), example);
+  assert.deepEqual(await (await get(release)).json(), example);
+  assert.equal((await (await get("")).json()).length, 3);
+  const current = await (await request("a")).json();
+  const originalPut = env.BUCKET.put;
+  env.BUCKET.put = async (key, ...args) =>
+    key.endsWith("/previous") ? null : originalPut(key, ...args);
+  assert.equal((await request("a", current.revision)).status, 503);
+  assert.deepEqual(await (await request("a")).json(), current);
+
   assert.equal((await request("a", saved.revision)).status, 409);
 });

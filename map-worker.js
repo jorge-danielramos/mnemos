@@ -1,5 +1,5 @@
 // Only deploy behind Sites authentication, which supplies the identity header.
-export async function mapRequest(request, env) {
+export async function mapRequest(request, env, release = "development") {
   const user = request.headers.get("oai-authenticated-user-id");
   const reply = (data, status = 200) =>
     Response.json(data, {
@@ -9,12 +9,52 @@ export async function mapRequest(request, env) {
   if (!user) return reply({ error: "Sign in required" }, 401);
   const key = "maps/" + encodeURIComponent(user) + ".json";
   const bucket = env.BUCKET;
+  const prefix = "recovery/" + encodeURIComponent(user) + "/";
+  const checkpoint = prefix + release;
+  const url = new URL(request.url);
+  if (request.method === "GET" && url.searchParams.has("backups")) {
+    const id = url.searchParams.get("backups");
+    if (id) {
+      if (!/^(previous|[a-f0-9]{20}|development)$/.test(id))
+        return reply({}, 400);
+      const copy = await bucket.get(prefix + id);
+      if (!copy) return reply({}, 404);
+      return new Response(JSON.stringify((await copy.json()).nodes), {
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": "private, no-store",
+          "Content-Disposition":
+            'attachment; filename="mnemos-' + id + '.json"',
+        },
+      });
+    }
+    const items = [];
+    let cursor;
+    do {
+      const page = await bucket.list({ prefix, cursor });
+      for (const o of page.objects)
+        items.push({ id: o.key.slice(prefix.length), date: o.uploaded });
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+    return reply(items.sort((a, b) => b.date - a.date));
+  }
+  async function protect(nodes) {
+    if (!Array.isArray(nodes)) throw Error("Invalid stored map");
+    if (!(await bucket.head(checkpoint))) {
+      await bucket.put(checkpoint, JSON.stringify({ nodes }), {
+        onlyIf: { etagDoesNotMatch: "*" },
+      });
+      if (!(await bucket.head(checkpoint)))
+        throw Error("Checkpoint unavailable");
+    }
+  }
   if (request.method === "GET") {
     const obj = await bucket.get(key);
     if (!obj) return reply({ revision: "empty", nodes: null });
     if (request.headers.get("x-map-version") === obj.etag)
       return reply({ revision: obj.etag });
     const { nodes } = await obj.json();
+    if (!request.headers.get("x-map-version")) await protect(nodes);
     return reply({ revision: obj.etag, nodes });
   }
   if (request.method !== "PUT") return reply({}, 405);
@@ -43,6 +83,18 @@ export async function mapRequest(request, env) {
     )
   )
     return reply({}, 400);
+  // Read the exact revision being replaced. Never overwrite on backup failure.
+  const previous = await bucket.get(key);
+  if ((previous?.etag ?? "empty") !== revision) return reply({}, 409);
+  if (previous) {
+    const { nodes: prior } = await previous.json();
+    await protect(prior);
+    const copy = await bucket.put(
+      prefix + "previous",
+      JSON.stringify({ nodes: prior }),
+    );
+    if (!copy) return reply({}, 503);
+  }
   const onlyIf =
     revision === "empty"
       ? { etagDoesNotMatch: "*" }

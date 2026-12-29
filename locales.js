@@ -1,5 +1,15 @@
 // English is the stable lookup key. Each row adds Spanish and French.
 export const labels = [
+  ["Recovery copies", "Copias de recuperación", "Copies de récupération"],
+  ["Previous save", "Guardado anterior", "Enregistrement précédent"],
+  ["Release backup", "Copia de versión", "Sauvegarde de version"],
+  ["No backups yet", "Aún no hay copias", "Aucune sauvegarde"],
+  [
+    "Download a copy, then use Import JSON to restore it.",
+    "Descarga una copia y usa Importar JSON para restaurarla.",
+    "Téléchargez une copie puis utilisez Importer un JSON pour la restaurer.",
+  ],
+
   ["Synced", "Sincronizado", "Synchronisé"],
   ["Saving…", "Guardando…", "Enregistrement…"],
   ["Connecting", "Conectando", "Connexion"],

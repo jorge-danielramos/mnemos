@@ -14,7 +14,37 @@ export function deviceSync({ get, apply, busy }) {
   const cloud = $("cloud");
   cloud.innerHTML =
     '<p id="syncInfo"></p><button id="retrySync"></button><button id="loadRemote" hidden></button><button id="keepLocal" hidden></button>';
+  const history = document.createElement("details");
+  const summary = document.createElement("summary");
+  const copies = document.createElement("div");
+  history.append(summary, copies);
+  cloud.append(history);
+  history.ontoggle = async () => {
+    if (!history.open) return;
+    copies.textContent = t("Connecting");
+    try {
+      const response = await fetch("/api/map?backups=", { cache: "no-store" });
+      if (!response.ok) throw Error();
+      const items = await response.json();
+      copies.textContent = items.length
+        ? t("Download a copy, then use Import JSON to restore it.")
+        : t("No backups yet");
+      for (const item of items) {
+        const link = document.createElement("a");
+        link.href = "/api/map?backups=" + encodeURIComponent(item.id);
+        link.download = "mnemos-" + item.id + ".json";
+        link.textContent =
+          t(item.id === "previous" ? "Previous save" : "Release backup") +
+          " · " +
+          new Date(item.date).toLocaleString(document.documentElement.lang);
+        copies.append(link);
+      }
+    } catch {
+      copies.textContent = t("Offline");
+    }
+  };
   function show(next) {
+    summary.textContent = t("Recovery copies");
     state = next;
     $("status").textContent = t(state);
     $("data").dataset.sync = state;

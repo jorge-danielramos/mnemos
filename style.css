@@ -731,3 +731,17 @@ dialog .row {
     font-size: 12px;
   }
 }
+#cloud details {
+  margin: 16px 0;
+  line-height: 1.6;
+}
+#cloud summary {
+  cursor: pointer;
+  color: var(--mint);
+  margin-bottom: 10px;
+}
+#cloud details a {
+  display: block;
+  color: var(--mint);
+  padding: 8px 0;
+}

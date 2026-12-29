@@ -61,3 +61,9 @@ Use the same private HTTPS Site on desktop, tablet and phone. Sign in with the s
 The private build uses Sites authentication and an R2 binding named BUCKET. It saves a JSON snapshot per authenticated user. Wait for **Synced** (green dot) before switching devices. Other tabs check for changes on return and every ten seconds. Close the editor to load pending changes. Concurrent edits require choosing a copy. Export a backup before resolving conflicts. Avoid editing in multiple tabs at once.
 
 To release changes, run the tests and build from this repository, then run `node build-private.mjs /path/to/site/worker/index.js` with the private Sites checkout as destination. Build, validate and publish through Sites, preserving its project ID, access and BUCKET binding. GitHub commits alone do not deploy the private Site. Never expose the Worker directly on a host that allows clients to supply identity headers.
+
+### Releases and recovery
+
+Run `npm run release:check` to test and build both formats locally. The owner’s Codex workspace handles the two publication steps after reviewed changes. Publishing code never imports a map. Personal data and recovery files belong only in private storage.
+
+On the private site, the first full load of an existing map in a new build (or its first overwrite) creates a release backup. Each subsequent overwrite also saves the preceding cloud copy. Find them under **Storage and backups → Recovery copies**. Download a copy, export your current map as a precaution, then use **Import JSON** to restore. Imports replace the whole map. Keep independent exports for long-term protection.
