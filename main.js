@@ -132,16 +132,30 @@ $("language").onchange = (e) => {
   } catch {}
   localize();
   if (search.value) search.oninput();
+  if (globalThis.Translator && nodes.some(needsTranslation)) runTranslation();
 };
-$("translate").onclick = async () => {
+let translationRun = 0;
+$("translate").onclick = () => runTranslation();
+async function runTranslation() {
+  const startNodes = nodes,
+    run = ++translationRun,
+    target = language;
   const status = $("translationStatus");
   $("translate").disabled = true;
   status.textContent = t("Translating…");
   try {
-    const count = await translateMissing(nodes, globalThis.Translator);
+    const count = await translateMissing(
+      startNodes,
+      globalThis.Translator,
+      target,
+    );
+    if (nodes !== startNodes) return;
     if (count) {
       save();
-      localize();
+      if (language === target) {
+        localize();
+        if (search.value) search.oninput();
+      }
     }
     status.textContent = t(count ? "Done" : "No missing translations.");
   } catch {
@@ -149,9 +163,9 @@ $("translate").onclick = async () => {
       "Translation failed. Check language support and try again.",
     );
   } finally {
-    $("translate").disabled = false;
+    if (run === translationRun) $("translate").disabled = false;
   }
-};
+}
 const edgeDialog = $("edgeDialog");
 $("cancelEdge").onclick = () => edgeDialog.close();
 function chooseEdge(a, b) {

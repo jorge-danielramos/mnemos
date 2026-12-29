@@ -10,7 +10,11 @@ test("private maps require identity and reject stale or cross-origin saves", asy
       list: async ({ prefix }) => ({
         objects: [...storage.keys()]
           .filter((k) => k.startsWith(prefix))
-          .map((key) => ({ key, uploaded: new Date() })),
+          .map((key) => ({
+            key,
+            etag: storage.get(key).etag,
+            uploaded: new Date(),
+          })),
       }),
       put: async (key, value, { onlyIf } = {}) => {
         const prev = storage.get(key);
@@ -37,12 +41,14 @@ test("private maps require identity and reject stale or cross-origin saves", asy
     release = "development",
     path = "",
     body = "[]",
+    restore = false,
   ) {
     const headers = {
       "oai-authenticated-user-id": user,
       origin,
       "content-type": "application/json",
     };
+    if (restore) headers["x-map-restore"] = "1";
     if (rev) headers["x-map-version"] = rev;
     return mapRequest(
       new Request("https://map.test/api/map" + path, {
@@ -99,7 +105,34 @@ test("private maps require identity and reject stale or cross-origin saves", asy
   assert.deepEqual(await (await get("previous")).json(), example);
   assert.deepEqual(await (await get(release)).json(), example);
   assert.equal((await (await get("")).json()).length, 3);
+  const listing = await (await get("")).json();
+  const prior = listing.find((item) => item.id === "previous");
+  assert.equal((await get("previous&view=stale")).status, 409);
+  const data = await (await get("previous&view=" + prior.version)).json();
+  assert.deepEqual(data, example);
+  const before = await (await request("a")).json();
+  assert.equal(
+    (
+      await request(
+        "a",
+        before.revision,
+        undefined,
+        release,
+        "",
+        JSON.stringify(data),
+        true,
+      )
+    ).status,
+    200,
+  );
+  const undo = (await (await get("")).json()).find((item) =>
+    item.id.startsWith("restore-"),
+  );
+  assert.deepEqual(await (await get(undo.id)).json(), before.nodes);
+  assert.equal((await get(undo.id, "b")).status, 404);
+  assert.equal((await get("previous&view=" + prior.version)).status, 409);
   const current = await (await request("a")).json();
+  assert.deepEqual(current.nodes, example);
   const originalPut = env.BUCKET.put;
   env.BUCKET.put = async (key, ...args) =>
     key.endsWith("/previous") ? null : originalPut(key, ...args);

@@ -1,3 +1,4 @@
+import { terms } from "./terms.js";
 import { labels, examples } from "./locales.js";
 import { samples } from "./model.js";
 
@@ -40,10 +41,42 @@ export function bindLabels(root) {
 export function originalLanguage(n) {
   return Object.hasOwn(languages, n.language) ? n.language : "en";
 }
+const normalizeTitle = (value) =>
+  value
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[’]/g, "'")
+    .replace(/[-\s]+/g, " ");
+const glossary = new Map();
+for (const [en, es, fr] of [
+  ...terms,
+  ...originals.map((n, i) => [n.name, examples[i][0], examples[i][2]]),
+  ...labels.filter(([name]) =>
+    ["Mathematics", "Music", "Physics", "Neuroscience"].includes(name),
+  ),
+]) {
+  const row = { en, es, fr };
+  for (const term of Object.values(row))
+    glossary.set(normalizeTitle(term), row);
+}
+export function fieldLanguage(n, field) {
+  const original = originalLanguage(n);
+  if (field !== "name") return original;
+  const key = normalizeTitle(n.name);
+  const row = glossary.get(key);
+  if (!row || normalizeTitle(row[original]) === key) return original;
+  return (
+    Object.keys(row).find((lang) => normalizeTitle(row[lang]) === key) ??
+    original
+  );
+}
 function version(n, field, lang) {
-  if (lang === originalLanguage(n)) return n[field];
   const custom = n.translations?.[lang]?.[field];
   if (typeof custom === "string") return custom;
+  if (lang === fieldLanguage(n, field)) return n[field];
+  if (field === "name") return glossary.get(normalizeTitle(n.name))?.[lang];
   const source = originals[n.id],
     row = examples[n.id];
   if (
@@ -67,13 +100,24 @@ export function content(n, field, lang = language) {
   return version(n, field, lang) ?? n[field];
 }
 export function write(n, field, value, lang = language) {
-  if (originalLanguage(n) === lang) n[field] = value;
-  else {
+  if (
+    fieldLanguage(n, field) === lang &&
+    typeof n.translations?.[lang]?.[field] !== "string"
+  ) {
+    n[field] = value;
+    for (const code of Object.keys(languages)) {
+      if (n.generated?.[code]?.[field] && n.translations?.[code]) {
+        delete n.translations[code][field];
+        delete n.generated[code][field];
+      }
+    }
+  } else {
     n.translations = {
       ...n.translations,
       [lang]: { ...n.translations?.[lang], [field]: value },
     };
   }
+  if (n.generated?.[lang]) delete n.generated[lang][field];
 }
 export const titleOf = (n) => content(n, "name") || t("Untitled");
 export const foldText = (value) =>
@@ -104,7 +148,7 @@ export async function translateMissing(nodes, api, target = language) {
   for (const n of nodes)
     for (const field of ["name", "note"]) {
       if (n[field] && version(n, field, target) === undefined)
-        jobs.push({ n, field, from: originalLanguage(n), text: n[field] });
+        jobs.push({ n, field, from: fieldLanguage(n, field), text: n[field] });
     }
   if (!jobs.length) return 0;
   const translators = new Map();
@@ -125,6 +169,10 @@ export async function translateMissing(nodes, api, target = language) {
     for (const { n, field, text, result } of jobs) {
       if (n[field] === text && version(n, field, target) === undefined) {
         write(n, field, result, target);
+        n.generated = {
+          ...n.generated,
+          [target]: { ...n.generated?.[target], [field]: true },
+        };
         count++;
       }
     }

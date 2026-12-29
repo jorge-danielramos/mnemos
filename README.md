@@ -25,7 +25,7 @@ Choose **English**, **Español** or **Français** in the header. The interface, 
 
 New concepts use the selected language as their original language. Older maps default to English. Edit a title or note in another language to save a separate version. Untranslated fields show the original. Changing an original does not rewrite existing custom translations.
 
-In browsers with the on-device Translator API, **Local → Translate my notes** fills missing versions for the selected language. The browser may download language models. No note text goes to an external translation service. Review machine translations, especially technical terminology. Sketches and math expressions stay unchanged.
+Common academic titles switch instantly using an offline glossary. In browsers with the on-device Translator API, selecting a language starts translation of other missing titles and notes. **Storage and backups → Translate my notes** retries it. The browser may download language models. No note text goes to an external translation service. Review machine translations, especially technical terminology. Sketches and math expressions stay unchanged.
 
 ## Data and sync
 
@@ -66,4 +66,4 @@ To release changes, run the tests and build from this repository, then run `node
 
 Run `npm run release:check` to test and build both formats locally. The owner’s Codex workspace handles the two publication steps after reviewed changes. Publishing code never imports a map. Personal data and recovery files belong only in private storage.
 
-On the private site, the first full load of an existing map in a new build (or its first overwrite) creates a release backup. Each subsequent overwrite also saves the preceding cloud copy. Find them under **Storage and backups → Recovery copies**. Download a copy, export your current map as a precaution, then use **Import JSON** to restore. Imports replace the whole map. Keep independent exports for long-term protection.
+On the private site, the first full load of an existing map in a new build (or its first overwrite) creates a release backup. Each subsequent overwrite also saves the preceding cloud copy. Find them under **Storage and backups → Recovery copies**. Choose **Restore** and confirm the date and concept count. Restoring replaces the whole cloud map across devices and creates a separate **Before restore** copy. You can also download any copy as JSON. Keep independent exports for long-term protection.

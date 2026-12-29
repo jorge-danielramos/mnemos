@@ -15,10 +15,16 @@ export async function mapRequest(request, env, release = "development") {
   if (request.method === "GET" && url.searchParams.has("backups")) {
     const id = url.searchParams.get("backups");
     if (id) {
-      if (!/^(previous|[a-f0-9]{20}|development)$/.test(id))
+      if (
+        !/^(previous|[a-f0-9]{20}|development|restore-[a-f0-9-]{36})$/.test(id)
+      )
         return reply({}, 400);
       const copy = await bucket.get(prefix + id);
       if (!copy) return reply({}, 404);
+      if (url.searchParams.has("view")) {
+        if (copy.etag !== url.searchParams.get("view")) return reply({}, 409);
+        return reply((await copy.json()).nodes);
+      }
       return new Response(JSON.stringify((await copy.json()).nodes), {
         headers: {
           "Content-Type": "application/json",
@@ -33,7 +39,11 @@ export async function mapRequest(request, env, release = "development") {
     do {
       const page = await bucket.list({ prefix, cursor });
       for (const o of page.objects)
-        items.push({ id: o.key.slice(prefix.length), date: o.uploaded });
+        items.push({
+          id: o.key.slice(prefix.length),
+          date: o.uploaded,
+          version: o.etag,
+        });
       cursor = page.truncated ? page.cursor : undefined;
     } while (cursor);
     return reply(items.sort((a, b) => b.date - a.date));
@@ -89,6 +99,14 @@ export async function mapRequest(request, env, release = "development") {
   if (previous) {
     const { nodes: prior } = await previous.json();
     await protect(prior);
+    if (request.headers.get("x-map-restore") === "1") {
+      const undo = await bucket.put(
+        prefix + "restore-" + crypto.randomUUID(),
+        JSON.stringify({ nodes: prior }),
+        { onlyIf: { etagDoesNotMatch: "*" } },
+      );
+      if (!undo) return reply({}, 503);
+    }
     const copy = await bucket.put(
       prefix + "previous",
       JSON.stringify({ nodes: prior }),

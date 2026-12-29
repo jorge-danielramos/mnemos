@@ -4,12 +4,33 @@ export const labels = [
   ["Previous save", "Guardado anterior", "Enregistrement précédent"],
   ["Release backup", "Copia de versión", "Sauvegarde de version"],
   ["No backups yet", "Aún no hay copias", "Aucune sauvegarde"],
+  ["Restore", "Restaurar", "Restaurer"],
+  ["Before restore", "Antes de restaurar", "Avant restauration"],
   [
-    "Download a copy, then use Import JSON to restore it.",
-    "Descarga una copia y usa Importar JSON para restaurarla.",
-    "Téléchargez une copie puis utilisez Importer un JSON pour la restaurer.",
+    "Sync your map before restoring.",
+    "Sincroniza el mapa antes de restaurarlo.",
+    "Synchronisez la carte avant la restauration.",
   ],
-
+  [
+    "This copy changed. Reopen recovery copies.",
+    "Esta copia cambió. Vuelve a abrir las copias de recuperación.",
+    "Cette copie a changé. Rouvrez les copies de récupération.",
+  ],
+  [
+    "Restore {}? This replaces your map on all devices. A separate copy of the current map will be kept.",
+    "¿Restaurar {}? Se reemplazará el mapa en todos tus dispositivos. Se guardará otra copia del mapa actual.",
+    "Restaurer {} ? La carte sera remplacée sur tous vos appareils. Une copie distincte de la carte actuelle sera conservée.",
+  ],
+  [
+    "Another device saved changes. Sync before restoring.",
+    "Otro dispositivo guardó cambios. Sincroniza antes de restaurar.",
+    "Un autre appareil a enregistré des modifications. Synchronisez avant la restauration.",
+  ],
+  [
+    "Restore could not be confirmed. Sync and try again.",
+    "No se pudo confirmar la restauración. Sincroniza e inténtalo de nuevo.",
+    "Restauration non confirmée. Synchronisez et réessayez.",
+  ],
   ["Synced", "Sincronizado", "Synchronisé"],
   ["Saving…", "Guardando…", "Enregistrement…"],
   ["Connecting", "Conectando", "Connexion"],

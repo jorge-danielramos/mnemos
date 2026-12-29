@@ -745,3 +745,25 @@ dialog .row {
   color: var(--mint);
   padding: 8px 0;
 }
+.recoveryRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.recoveryRow div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.recoveryRow small {
+  display: block;
+}
+.recoveryRow button {
+  color: var(--mint);
+  padding: 0 10px;
+}
+.recoveryRow a {
+  font-size: 12px;
+}

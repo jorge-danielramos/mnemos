@@ -53,3 +53,43 @@ test("translator skips existing versions and preserves math and code", async () 
   assert.equal(await translateMissing([n], api, "es"), 0);
   assert.equal(n.name, "Example");
 });
+test("personal subject names translate offline in all directions, even with a mismatched UI language", () => {
+  const n = {
+    id: "custom",
+    language: "fr",
+    name: "Numerical Analysis",
+    note: "Mes notes",
+  };
+  assert.equal(content(n, "name", "fr"), "Analyse numérique");
+  assert.equal(content(n, "name", "es"), "Análisis numérico");
+  assert.equal(content(n, "name", "en"), "Numerical Analysis");
+  assert.ok(matches(n, "analyse numerique"));
+  write(n, "name", "Analyse numérique avancée", "fr");
+  assert.equal(content(n, "name", "fr"), "Analyse numérique avancée");
+  assert.equal(n.name, "Numerical Analysis");
+  assert.equal(
+    content(
+      { ...n, translations: {}, name: "Ecuaciones diferenciales" },
+      "name",
+      "fr",
+    ),
+    "Équations différentielles",
+  );
+});
+test("machine translations expire on source edits but manual translations survive", async () => {
+  const n = {
+    id: "custom",
+    name: "Personal term",
+    note: "Text",
+    language: "en",
+  };
+  const api = {
+    create: async () => ({ translate: async (s) => s.toUpperCase() }),
+  };
+  await translateMissing([n], api, "es");
+  write(n, "note", "Mi versión", "es");
+  write(n, "note", "New source", "en");
+  write(n, "name", "Other term", "en");
+  assert.equal(content(n, "name", "es"), "Other term");
+  assert.equal(content(n, "note", "es"), "Mi versión");
+});

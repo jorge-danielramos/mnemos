@@ -19,25 +19,129 @@ export function deviceSync({ get, apply, busy }) {
   const copies = document.createElement("div");
   history.append(summary, copies);
   cloud.append(history);
+  const notice = document.createElement("p");
+  notice.setAttribute("role", "status");
+  history.append(notice);
+  const dialog = cloud.closest("dialog");
+  let restoring = false;
+  dialog.addEventListener("cancel", (e) => {
+    if (restoring) e.preventDefault();
+  });
+  async function restore(item, date) {
+    if (running || dirty || conflict || state !== "Synced" || !revision) {
+      notice.textContent = t("Sync your map before restoring.");
+      return;
+    }
+    running = restoring = true;
+    const before = epoch;
+    const controls = [...dialog.querySelectorAll("button:not(:disabled)")];
+    controls.forEach((b) => (b.disabled = true));
+    notice.textContent = t("Connecting");
+    try {
+      const copy = await fetch(
+        "/api/map?backups=" +
+          encodeURIComponent(item.id) +
+          "&view=" +
+          encodeURIComponent(item.version),
+        { cache: "no-store" },
+      );
+      if (copy.status === 409) {
+        notice.textContent = t("This copy changed. Reopen recovery copies.");
+        return;
+      }
+      if (!copy.ok) throw Error();
+      const nodes = validate(await copy.json());
+      if (before !== epoch || !dialog.open) return;
+      notice.textContent = "";
+      if (
+        !confirm(
+          t(
+            "Restore {}? This replaces your map on all devices. A separate copy of the current map will be kept.",
+            date +
+              " · " +
+              nodes.length +
+              " " +
+              t(nodes.length === 1 ? "concept" : "concepts"),
+          ),
+        )
+      )
+        return;
+      show("Saving…");
+      const response = await fetch("/api/map", {
+        method: "PUT",
+        headers: {
+          "content-type": "application/json",
+          "x-map-version": revision,
+          "x-map-restore": "1",
+        },
+        body: JSON.stringify(nodes),
+      });
+      if (response.status === 409) {
+        show("Update ready");
+        notice.textContent = t(
+          "Another device saved changes. Sync before restoring.",
+        );
+        return;
+      }
+      if (!response.ok) throw Error();
+      const saved = await response.json();
+      if (!saved.revision) throw Error();
+      if (before !== epoch) {
+        conflict = true;
+        show("Review changes");
+        return;
+      }
+      revision = saved.revision;
+      apply(nodes);
+      show("Synced");
+      dialog.close();
+      history.open = false;
+    } catch {
+      show("Offline");
+      notice.textContent = t(
+        "Restore could not be confirmed. Sync and try again.",
+      );
+    } finally {
+      controls.forEach((b) => (b.disabled = false));
+      running = restoring = false;
+    }
+  }
   history.ontoggle = async () => {
+    notice.textContent = "";
     if (!history.open) return;
     copies.textContent = t("Connecting");
     try {
       const response = await fetch("/api/map?backups=", { cache: "no-store" });
       if (!response.ok) throw Error();
       const items = await response.json();
-      copies.textContent = items.length
-        ? t("Download a copy, then use Import JSON to restore it.")
-        : t("No backups yet");
+      copies.textContent = items.length ? "" : t("No backups yet");
       for (const item of items) {
+        const row = document.createElement("div");
+        row.className = "recoveryRow";
+        const label = document.createElement("div");
+        const date = new Date(item.date).toLocaleString(
+          document.documentElement.lang,
+        );
+        label.textContent = t(
+          item.id === "previous"
+            ? "Previous save"
+            : item.id.startsWith("restore-")
+              ? "Before restore"
+              : "Release backup",
+        );
+        const stamp = document.createElement("small");
+        stamp.textContent = date;
+        label.append(stamp);
         const link = document.createElement("a");
         link.href = "/api/map?backups=" + encodeURIComponent(item.id);
         link.download = "mnemos-" + item.id + ".json";
-        link.textContent =
-          t(item.id === "previous" ? "Previous save" : "Release backup") +
-          " · " +
-          new Date(item.date).toLocaleString(document.documentElement.lang);
-        copies.append(link);
+        link.textContent = "JSON";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = t("Restore");
+        btn.onclick = () => restore(item, date);
+        row.append(label, btn, link);
+        copies.append(row);
       }
     } catch {
       copies.textContent = t("Offline");
