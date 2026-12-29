@@ -1,5 +1,30 @@
 // English is the stable lookup key. Each row adds Spanish and French.
 export const labels = [
+  ["Synced", "Sincronizado", "Synchronisé"],
+  ["Saving…", "Guardando…", "Enregistrement…"],
+  ["Connecting", "Conectando", "Connexion"],
+  ["Review changes", "Revisar cambios", "Vérifier les modifications"],
+  ["Update ready", "Actualización disponible", "Mise à jour disponible"],
+  ["Offline", "Sin conexión", "Hors ligne"],
+  ["Not synced", "Sin sincronizar", "Non synchronisé"],
+  ["Sync now", "Sincronizar ahora", "Synchroniser"],
+  ["Use cloud copy", "Usar copia de la nube", "Utiliser la copie en ligne"],
+  [
+    "Keep this device’s copy",
+    "Conservar la copia de este dispositivo",
+    "Garder la copie de cet appareil",
+  ],
+  [
+    "Another device changed the map. Export a backup before choosing which version to keep.",
+    "Otro dispositivo modificó el mapa. Exporta una copia antes de elegir qué versión conservar.",
+    "La carte a été modifiée sur un autre appareil. Exportez une sauvegarde avant de choisir la version à conserver.",
+  ],
+  [
+    "Changes save to your private map. Wait for Synced before switching devices.",
+    "Los cambios se guardan en tu mapa privado. Espera a que aparezca Sincronizado antes de cambiar de dispositivo.",
+    "Les modifications sont enregistrées dans votre carte privée. Attendez le statut Synchronisé avant de changer d’appareil.",
+  ],
+
   ["Drag to connect", "Arrastra para conectar", "Faire glisser pour relier"],
   ["Connection type", "Tipo de conexión", "Type de lien"],
   [

@@ -139,6 +139,7 @@ kbd {
 }
 main {
   position: relative;
+  height: calc(100vh - 74px);
   height: calc(100dvh - 74px);
   background: radial-gradient(ellipse at 50% 46%, #101e33, transparent 70%);
 }
@@ -363,6 +364,7 @@ hr {
     right: -60px;
   }
   main {
+    height: calc(100vh - 62px);
     height: calc(100dvh - 62px);
   }
   #title {
@@ -675,4 +677,57 @@ dialog .row {
 #unlinkEdge {
   margin-right: auto;
   color: #ffaeb9;
+}
+#startup {
+  position: fixed;
+  inset: 0;
+  background: #080d18;
+  color: white;
+  z-index: 10;
+  text-align: center;
+  padding: 38vh 8vw 0;
+  font-size: 1.2rem;
+}
+#startup small {
+  display: block;
+  margin: 1rem auto;
+  max-width: 26rem;
+}
+.hosted #data {
+  position: relative;
+}
+.hosted #data:after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  border-radius: 50%;
+  width: 7px;
+  height: 7px;
+  background: #f6c376;
+}
+.hosted #data[data-sync="Synced"]:after {
+  background: var(--mint);
+}
+.hosted
+  #data:is(
+    [data-sync="Not synced"],
+    [data-sync="Offline"],
+    [data-sync="Review changes"]
+  ):after {
+  background: #ff8294;
+}
+.hosted #status {
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  input,
+  textarea,
+  select,
+  #search {
+    font-size: 16px;
+  }
+  #language {
+    font-size: 12px;
+  }
 }

@@ -53,3 +53,11 @@ Edit `app.html` and the source modules. Run `npm run build` to regenerate the st
 - **sync.js** handles optional Supabase authentication and snapshot transfers.
 
 The sample map is illustrative. Personal notes, sketches and account credentials do not belong in the source tree.
+
+## Private multi-device deployment
+
+Use the same private HTTPS Site on desktop, tablet and phone. Sign in with the same ChatGPT account. A local file preview does not share its storage with the Site. To migrate, export JSON in the original browser and import it once on the Site. Import replaces the current map.
+
+The private build uses Sites authentication and an R2 binding named BUCKET. It saves a JSON snapshot per authenticated user. Wait for **Synced** (green dot) before switching devices. Other tabs check for changes on return and every ten seconds. Close the editor to load pending changes. Concurrent edits require choosing a copy. Export a backup before resolving conflicts. Avoid editing in multiple tabs at once.
+
+To release changes, run the tests and build from this repository, then run `node build-private.mjs /path/to/site/worker/index.js` with the private Sites checkout as destination. Build, validate and publish through Sites, preserving its project ID, access and BUCKET binding. GitHub commits alone do not deploy the private Site. Never expose the Worker directly on a host that allows clients to supply identity headers.

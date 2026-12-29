@@ -1,3 +1,4 @@
+import { deviceSync } from "./device-sync.js";
 import {
   language,
   setLanguage,
@@ -44,7 +45,11 @@ import {
 } from "./model.js";
 import { graph } from "./graph.js";
 import { setupCloud } from "./sync.js";
-setLanguage(localStorage.getItem("mnemos-language"));
+try {
+  setLanguage(localStorage.getItem("mnemos-language"));
+} catch {
+  setLanguage("en");
+}
 const applyLabels = bindLabels(document.body);
 createIcons({
   icons: {
@@ -65,10 +70,22 @@ const $ = (id) => document.getElementById(id),
   article = document.querySelector("article"),
   source = document.querySelector("textarea"),
   dialog = document.querySelector("dialog");
+const hosted = document.documentElement.hasAttribute("data-private-map");
+let device;
 const key = "mnemos-v1";
-let nodes = validate(
-    JSON.parse(localStorage.getItem(key) ?? "null") ?? samples(),
-  ),
+function initialNodes() {
+  if (hosted) return samples();
+  try {
+    return validate(
+      JSON.parse(localStorage.getItem(key) ?? "null") ?? samples(),
+    );
+  } catch {
+    alert(t("Cannot read this backup."));
+    return samples();
+  }
+}
+
+let nodes = initialNodes(),
   current,
   filter = "";
 const children = (n) => nodes.filter((other) => other.parent === n.id);
@@ -110,7 +127,9 @@ function localize() {
 }
 $("language").onchange = (e) => {
   setLanguage(e.target.value);
-  localStorage.setItem("mnemos-language", language);
+  try {
+    localStorage.setItem("mnemos-language", language);
+  } catch {}
   localize();
   if (search.value) search.oninput();
 };
@@ -264,6 +283,11 @@ function refresh() {
 }
 function save() {
   normalizeParents(nodes);
+  if (device) {
+    device.changed();
+    refresh();
+    return;
+  }
   try {
     localStorage.setItem(key, JSON.stringify(nodes));
     $("status").textContent = t("Local");
@@ -287,6 +311,7 @@ function close() {
   current = null;
   panel.classList.remove("wide");
   refresh();
+  if (hosted && !dialog.open) device?.refresh();
 }
 function open(n, editing = false) {
   reveal(nodes, n);
@@ -627,5 +652,29 @@ $("empty").onclick = () => {
   if (confirm(t("Remove unedited examples and their links?")))
     replace(prune(nodes, (n) => !n.sample));
 };
-setupCloud($("cloud"), () => nodes, replace);
 localize();
+if (hosted) {
+  document.body.classList.add("hosted");
+  const explain = () => {
+    dialog.querySelector("p").textContent = t(
+      "Changes save to your private map. Wait for Synced before switching devices.",
+    );
+  };
+  explain();
+  $("language").addEventListener("change", explain);
+  device = deviceSync({
+    get: () => nodes,
+    apply: (data) => {
+      current = null;
+      panel.hidden = true;
+      panel.classList.remove("wide");
+      results.hidden = true;
+      nodes = data;
+      filter = "";
+      refresh();
+    },
+    busy: () =>
+      !!current || edgeDialog.open || !results.hidden || map.interacting(),
+  });
+} else setupCloud($("cloud"), () => nodes, replace);
+$("startup").remove();

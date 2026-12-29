@@ -489,6 +489,7 @@ export function graph(
   return {
     magnify,
     cancelWire,
+    interacting: () => Boolean(wire || fingers.size),
     reset() {
       yaw = pitch = panX = panY = 0;
       zoom = 1;
