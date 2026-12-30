@@ -93,3 +93,52 @@ test("machine translations expire on source edits but manual translations surviv
   assert.equal(content(n, "name", "es"), "Other term");
   assert.equal(content(n, "note", "es"), "Mi versión");
 });
+
+test("a note started in a different language translates independently from its title", async () => {
+  const node = { id: "new", name: "Morning birds", language: "en", note: "" };
+  write(node, "note", "Los pájaros cantan.", "es");
+  const calls = [];
+  const api = {
+    create: async ({ sourceLanguage, targetLanguage }) => {
+      calls.push(sourceLanguage + targetLanguage);
+      return {
+        translate: async (text) => targetLanguage + ":" + text,
+        destroy: () => calls.push("closed"),
+      };
+    },
+  };
+  for (const target of ["en", "fr", "es"])
+    await translateMissing([node], api, target);
+  assert.deepEqual(calls, [
+    "esen",
+    "closed",
+    "enfr",
+    "closed",
+    "esfr",
+    "closed",
+    "enes",
+    "closed",
+  ]);
+  assert.equal(content(node, "note", "es"), "Los pájaros cantan.");
+  assert.equal(content(node, "note", "fr"), "fr:Los pájaros cantan.");
+  assert.equal(content(node, "name", "es"), "es:Morning birds");
+});
+test("in-flight translations cannot replace an edit to either the original or the target", async () => {
+  const n = {
+    id: "personal",
+    name: "Quiet forests",
+    note: "A walk in the woods.",
+  };
+  const api = {
+    create: async () => ({
+      translate: async (text) => {
+        if (text === n.name) write(n, "name", "New title", "en");
+        else write(n, "note", "Ma promenade", "fr");
+        return "Old result";
+      },
+    }),
+  };
+  assert.equal(await translateMissing([n], api, "fr"), 0);
+  assert.equal(content(n, "name", "fr"), "New title");
+  assert.equal(content(n, "note", "fr"), "Ma promenade");
+});

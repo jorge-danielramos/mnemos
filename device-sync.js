@@ -6,6 +6,7 @@ export function deviceSync({ get, apply, busy }) {
   const storageKey = "mnemos-pending-v1";
   let revision = null,
     dirty = false,
+    translationsOnly = false,
     conflict = false,
     running = false,
     timer,
@@ -180,7 +181,9 @@ export function deviceSync({ get, apply, busy }) {
     clearTimeout(timer);
     timer = setTimeout(() => sync(), delay);
   }
-  function changed() {
+  function changed(automatic = false) {
+    if (restoring && automatic) return;
+    translationsOnly = automatic && (!dirty || translationsOnly);
     dirty = true;
     epoch++;
     persist();
@@ -239,6 +242,15 @@ export function deviceSync({ get, apply, busy }) {
           body: JSON.stringify(get()),
         });
         if (response.status === 409) {
+          // Another device may already have translated the same map. Only
+          // discard reproducible work, never edits or pending user saves.
+          if (translationsOnly && snapshot === epoch) {
+            dirty = false;
+            persist();
+            show("Update ready");
+            queue();
+            return;
+          }
           conflict = true;
           show("Review changes");
           return;

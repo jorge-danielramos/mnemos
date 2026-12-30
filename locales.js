@@ -96,20 +96,15 @@ export const labels = [
   ["Language", "Idioma", "Langue"],
   ["Translate my notes", "Traducir mis notas", "Traduire mes notes"],
   [
-    "Translate missing titles and notes on this device. Your browser may download a language model. Originals are preserved.",
-    "Traduce los títulos y las notas que aún no tienen traducción en este dispositivo. El navegador puede descargar un modelo de idioma. Se conservan los originales.",
-    "Traduisez les titres et les notes qui ne sont pas encore traduits sur cet appareil. Le navigateur peut télécharger un modèle de langue. Les originaux sont conservés.",
-  ],
-  [
-    "This browser does not offer on-device translation. You can edit a separate version in each language.",
-    "Este navegador no ofrece traducción local. Puedes editar una versión distinta en cada idioma.",
-    "Ce navigateur ne propose pas de traduction locale. Vous pouvez modifier une version distincte dans chaque langue.",
+    "Titles and notes translate automatically on this device. Write in the selected language. First use downloads language packs. Originals and manual translations are preserved.",
+    "Los títulos y las notas se traducen automáticamente en este dispositivo. Escribe en el idioma seleccionado. La primera vez se descargan paquetes de idiomas. Se conservan los originales y las traducciones manuales.",
+    "Les titres et les notes sont traduits automatiquement sur cet appareil. Écrivez dans la langue sélectionnée. Des fichiers de langue sont téléchargés à la première utilisation. Les originaux et les traductions manuelles sont conservés.",
   ],
   ["Translating…", "Traduciendo…", "Traduction en cours…"],
   [
-    "Translation failed. Check language support and try again.",
-    "No se pudo traducir. Comprueba los idiomas disponibles e inténtalo de nuevo.",
-    "Échec de la traduction. Vérifiez les langues disponibles et réessayez.",
+    "Translation incomplete. Check your connection and try again.",
+    "Traducción incompleta. Comprueba tu conexión e inténtalo de nuevo.",
+    "Traduction incomplète. Vérifiez votre connexion et réessayez.",
   ],
   [
     "No missing translations.",

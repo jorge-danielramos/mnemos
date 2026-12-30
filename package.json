@@ -9,6 +9,7 @@
     "release:check": "node release.mjs"
   },
   "dependencies": {
+    "@browsermt/bergamot-translator": "0.4.9",
     "@supabase/supabase-js": "^2.121.0",
     "dompurify": "^3.5.2",
     "katex": "^0.19.4",

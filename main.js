@@ -1,6 +1,8 @@
+import { translator } from "./translator.js";
 import { deviceSync } from "./device-sync.js";
 import {
   language,
+  languages,
   setLanguage,
   t,
   bindLabels,
@@ -111,13 +113,7 @@ function localize() {
   for (const opt of $("group").options) opt.textContent = t(opt.value);
   for (const pen of $("pens").querySelectorAll("[data-ink]"))
     pen.title = t("Pen") + " " + pen.dataset.ink;
-  $("translate").hidden = !globalThis.Translator;
-  $("explanation").hidden = !globalThis.Translator;
-  $("translationStatus").textContent = globalThis.Translator
-    ? ""
-    : t(
-        "This browser does not offer on-device translation. You can edit a separate version in each language.",
-      );
+  $("translationStatus").textContent = translating ? t("Translating…") : "";
   if (current) {
     $("name").value = content(current, "name");
     source.value = content(current, "note");
@@ -132,38 +128,77 @@ $("language").onchange = (e) => {
   } catch {}
   localize();
   if (search.value) search.oninput();
-  if (globalThis.Translator && nodes.some(needsTranslation)) runTranslation();
+  scheduleTranslation(0);
 };
-let translationRun = 0;
-$("translate").onclick = () => runTranslation();
+let translationTimer,
+  translating = false,
+  queued = false;
+function scheduleTranslation(delay = 1500) {
+  clearTimeout(translationTimer);
+  translationTimer = setTimeout(runTranslation, delay);
+}
+window.addEventListener("online", () => scheduleTranslation(0));
+$("translate").onclick = () => scheduleTranslation(0);
+function updateTranslationFields() {
+  if (!current) return;
+  for (const [input, field] of [
+    [$("name"), "name"],
+    [source, "note"],
+  ]) {
+    const text = content(current, field);
+    if (input !== document.activeElement && input.value !== text)
+      input.value = text;
+  }
+  if (!article.hidden) preview();
+  if (!$("connections").hidden) tab("links");
+}
+for (const input of [$("name"), source])
+  input.addEventListener("blur", updateTranslationFields);
 async function runTranslation() {
-  const startNodes = nodes,
-    run = ++translationRun,
-    target = language;
-  const status = $("translationStatus");
+  if (translating) {
+    queued = true;
+    return;
+  }
+  translating = true;
+  const start = nodes,
+    status = $("translationStatus");
   $("translate").disabled = true;
   status.textContent = t("Translating…");
+  let changed = false,
+    failed = false;
   try {
-    const count = await translateMissing(
-      startNodes,
-      globalThis.Translator,
-      target,
-    );
-    if (nodes !== startNodes) return;
-    if (count) {
-      save();
-      if (language === target) {
-        localize();
-        if (search.value) search.oninput();
+    // Prioritize the visible language, then prepare both other views.
+    for (const target of new Set([language, ...Object.keys(languages)])) {
+      if (nodes !== start) break;
+      let updated = false;
+      try {
+        await translateMissing(start, translator, target, () => {
+          updated = true;
+        });
+      } catch {
+        failed = true;
+      }
+      if (updated && nodes === start) {
+        changed = true;
+        save(true);
+        if (target === language) updateTranslationFields();
+        if (search.value && document.activeElement === search) search.oninput();
       }
     }
-    status.textContent = t(count ? "Done" : "No missing translations.");
-  } catch {
     status.textContent = t(
-      "Translation failed. Check language support and try again.",
+      failed
+        ? "Translation incomplete. Check your connection and try again."
+        : changed
+          ? "Done"
+          : "No missing translations.",
     );
   } finally {
-    if (run === translationRun) $("translate").disabled = false;
+    translating = false;
+    $("translate").disabled = false;
+    if (queued) {
+      queued = false;
+      scheduleTranslation(0);
+    }
   }
 }
 const edgeDialog = $("edgeDialog");
@@ -246,7 +281,6 @@ function button(parent, text, action, color) {
 }
 function refresh() {
   $("missing").hidden = !current || !needsTranslation(current);
-  $("translateShortcut").hidden = !globalThis.Translator;
 
   normalizeParents(nodes);
   const parents = new Set(
@@ -295,10 +329,10 @@ function refresh() {
   }
   map.update(visible, current, parents);
 }
-function save() {
+function save(automatic = false) {
   normalizeParents(nodes);
   if (device) {
-    device.changed();
+    device.changed(automatic);
     refresh();
     return;
   }
@@ -315,6 +349,7 @@ function replace(data) {
   validate(data);
   close();
   nodes = data;
+  scheduleTranslation();
   filter = "";
   map.reset();
   save();
@@ -346,6 +381,7 @@ function change() {
 for (const group in subjects) $("group").add(new Option(t(group), group));
 $("name").oninput = (e) => {
   write(current, "name", e.target.value);
+  scheduleTranslation();
   change();
 };
 $("group").onchange = (e) => {
@@ -355,6 +391,7 @@ $("group").onchange = (e) => {
 };
 source.oninput = () => {
   write(current, "note", source.value);
+  scheduleTranslation();
   change();
   if (panel.classList.contains("wide")) preview();
 };
@@ -684,11 +721,15 @@ if (hosted) {
       panel.classList.remove("wide");
       results.hidden = true;
       nodes = data;
+      scheduleTranslation();
       filter = "";
       refresh();
     },
     busy: () =>
       !!current || edgeDialog.open || !results.hidden || map.interacting(),
   });
-} else setupCloud($("cloud"), () => nodes, replace);
+} else {
+  setupCloud($("cloud"), () => nodes, replace);
+  scheduleTranslation();
+}
 $("startup").remove();

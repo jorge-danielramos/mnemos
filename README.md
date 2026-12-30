@@ -25,7 +25,11 @@ Choose **English**, **Español** or **Français** in the header. The interface, 
 
 New concepts use the selected language as their original language. Older maps default to English. Edit a title or note in another language to save a separate version. Untranslated fields show the original. Changing an original does not rewrite existing custom translations.
 
-Common academic titles switch instantly using an offline glossary. In browsers with the on-device Translator API, selecting a language starts translation of other missing titles and notes. **Storage and backups → Translate my notes** retries it. The browser may download language models. No note text goes to an external translation service. Review machine translations, especially technical terminology. Sketches and math expressions stay unchanged.
+Write in the language selected in the header. The first note can use a different language from the title. Common academic titles switch instantly using an offline glossary. After you pause typing, Mnemos translates other titles and notes into the remaining languages. Opening an existing map also fills in missing translations. Generated versions sync with the private map. Changing an original refreshes its machine translations and keeps your manual versions.
+
+Leave Mnemos open during the first translation. Each device downloads the translation engine and required language packs on demand (roughly 20–26 MB per direction before compression). The browser caches them when possible. **Storage and backups → Translate my notes** retries unfinished translations. Review technical terms for accuracy. Sketches, code spans and math expressions stay unchanged.
+
+[Bergamot](https://github.com/browsermt/bergamot-translator) runs in a local WebAssembly worker. The standalone build includes the worker scripts from [@browsermt/bergamot-translator 0.4.9](https://www.npmjs.com/package/@browsermt/bergamot-translator/v/0.4.9) under [MPL 2.0](https://www.mozilla.org/MPL/2.0/). Mnemos adapts the script paths at runtime for single-file use. Downloads from jsDelivr and Bergamot’s model bucket use fixed URLs and SHA-256 checks. No note text goes to a translation service.
 
 ## Data and sync
 

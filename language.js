@@ -63,7 +63,8 @@ for (const [en, es, fr] of [
 }
 export function fieldLanguage(n, field) {
   const original = originalLanguage(n);
-  if (field !== "name") return original;
+  if (field !== "name")
+    return Object.hasOwn(languages, n.noteLanguage) ? n.noteLanguage : original;
   const key = normalizeTitle(n.name);
   const row = glossary.get(key);
   if (!row || normalizeTitle(row[original]) === key) return original;
@@ -100,6 +101,20 @@ export function content(n, field, lang = language) {
   return version(n, field, lang) ?? n[field];
 }
 export function write(n, field, value, lang = language) {
+  // The first note can be written in a different language from the title.
+  if (
+    !n[field] &&
+    value &&
+    !Object.values(n.translations ?? {}).some(
+      (row) => typeof row?.[field] === "string",
+    )
+  ) {
+    if (field === "note") n.noteLanguage = lang;
+    else {
+      if (n.note && !n.noteLanguage) n.noteLanguage = originalLanguage(n);
+      n.language = lang;
+    }
+  }
   if (
     fieldLanguage(n, field) === lang &&
     typeof n.translations?.[lang]?.[field] !== "string"
@@ -143,7 +158,12 @@ export async function translateText(text, translator) {
   }
   return pieces.join("");
 }
-export async function translateMissing(nodes, api, target = language) {
+export async function translateMissing(
+  nodes,
+  api,
+  target = language,
+  onChange = () => {},
+) {
   const jobs = [];
   for (const n of nodes)
     for (const field of ["name", "note"]) {
@@ -151,37 +171,32 @@ export async function translateMissing(nodes, api, target = language) {
         jobs.push({ n, field, from: fieldLanguage(n, field), text: n[field] });
     }
   if (!jobs.length) return 0;
-  const translators = new Map();
-  try {
-    for (const from of new Set(jobs.map((j) => j.from))) {
-      translators.set(
-        from,
-        api.create({ sourceLanguage: from, targetLanguage: target }),
-      );
-    }
-    await Promise.all(translators.values());
-    for (const job of jobs)
-      job.result = await translateText(
-        job.text,
-        await translators.get(job.from),
-      );
-    let count = 0;
-    for (const { n, field, text, result } of jobs) {
-      if (n[field] === text && version(n, field, target) === undefined) {
+  let count = 0;
+  for (const from of new Set(jobs.map((job) => job.from))) {
+    const translator = await api.create({
+      sourceLanguage: from,
+      targetLanguage: target,
+    });
+    try {
+      for (const job of jobs.filter((j) => j.from === from)) {
+        const { n, field, text } = job;
+        const valid = () =>
+          n[field] === text &&
+          fieldLanguage(n, field) === from &&
+          version(n, field, target) === undefined;
+        if (!valid()) continue;
+        const result = await translateText(text, translator);
+        if (!valid()) continue;
         write(n, field, result, target);
-        n.generated = {
-          ...n.generated,
-          [target]: { ...n.generated?.[target], [field]: true },
-        };
+        n.generated ??= {};
+        n.generated[target] ??= {};
+        n.generated[target][field] = true;
         count++;
+        onChange();
       }
+    } finally {
+      translator.destroy?.();
     }
-    return count;
-  } finally {
-    for (const pending of translators.values())
-      pending.then(
-        (x) => x.destroy?.(),
-        () => {},
-      );
   }
+  return count;
 }
